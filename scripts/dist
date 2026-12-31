@@ -7,17 +7,30 @@
 #                      is, and libc16's license) and SOPWITH.LIC (LICENSE,
 #                      the GPL), in DOS text: a game package of GR-DOS's
 #                      C:\GAMES (its docs/games.md)
-#   sopwith16-VERSION-dos.zip.sha256   as sha256sum writes it
+#   sopwith16-VERSION-src.tar.gz   its source, as the GPL asks: the tree of
+#                      the commit (git archive of HEAD), so build from a
+#                      checkout without changes. dist16.source names it, and
+#                      libc16's, for GR-DOS
+#   and the .sha256 of each, as sha256sum writes it
 #
 #   scripts/dist SOPWITH.EXE LIBC16_DIR
 #
-# The zip is the same bytes every time from the same commit and
+# Both are the same bytes every time from the same commit and
 # SOPWITH.EXE: its files have the commit's time, in UTC, and no extra
 # attributes. tests/check-dist checks it.
 set -eu
 exe=$1 libc16=$2
 version=$(cat VERSION)
 out=build/dist
+src=sopwith16-$version-src.tar.gz
+
+# dist16.source must name this release's source and the libc16 linked in.
+lv=$(cat "$libc16/VERSION")
+for line in 'license GPL-2.0-or-later' "source $src" 'build README.md' \
+    "depends gr-dos/libc16 v$lv libc16-$lv-src.tar.gz"; do
+  grep -q -x -F "$line" dist16.source || { echo "dist16.source: no line '$line'" >&2; exit 1; }
+done
+
 rm -rf "$out"
 pkg=$out/zip/SOPWITH
 mkdir -p "$pkg"
@@ -46,5 +59,6 @@ chmod 644 "$pkg"/* "$out/zip/SOPWITH.BAT"
 (cd "$out/zip" && TZ=UTC zip -q -X -D "../$zip" SOPWITH.BAT \
   SOPWITH/SOPWITH.EXE SOPWITH/README.TXT SOPWITH/COPYING.TXT SOPWITH/SOPWITH.LIC)
 rm -rf "$out/zip"
-(cd "$out" && sha256sum "$zip" > "$zip.sha256")
+git archive --format=tar --prefix="sopwith16-$version/" HEAD | gzip -9n > "$out/$src"
+(cd "$out" && for f in "$zip" "$src"; do sha256sum "$f" > "$f.sha256"; done)
 ls -l "$out"

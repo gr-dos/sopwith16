@@ -47,8 +47,7 @@ jobs:
         with:
           name: sopwith16-dos
           path: |
-            build/dist/sopwith16-*-dos.zip
-            build/dist/sopwith16-*-dos.zip.sha256
+            build/dist/sopwith16-*
             build/sopwith.map
             build/run/*/LOG.TXT
           if-no-files-found: ignore
