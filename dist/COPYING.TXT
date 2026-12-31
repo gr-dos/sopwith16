@@ -1,0 +1,28 @@
+sopwith16 @VERSION@: copyrights and licenses of SOPWITH.EXE
+
+Sopwith, The Author's Edition
+  Copyright (C) 1984-2003 David L. Clark
+Changes for sopwith16, made in 2026
+  Copyright (C) 2026 The sopwith16 authors
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or (at
+    your option) any later version.
+
+    This program is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+    General Public License for more details.
+
+The license is in SOPWITH.LIC.
+
+Source: the complete source of this version, with the scripts that build
+it, is offered beside this package, at
+  https://github.com/gr-dos/sopwith16/releases/tag/v@VERSION@
+("Source code"). The C library it is built with, libc16 @LIBC16@,
+has its source at
+  https://github.com/gr-dos/libc16/releases/tag/v@LIBC16@
+
+SOPWITH.EXE is linked with libc16 @LIBC16@, whose license follows.
+

@@ -1,0 +1,51 @@
+#!/bin/sh
+# tests/check-dist - check the DOS package scripts/dist made: its files,
+# DOS text with nothing left to fill in, the licenses whole, the version,
+# and that SOPWITH.BAT runs the game from C:\GAMES under DOSBox-X.
+#
+#   tests/check-dist SOPWITH.EXE LIBC16_DIR
+set -u
+exe=$1 libc16=$2
+version=$(cat VERSION)
+zip=build/dist/sopwith16-$version-dos.zip
+pass=0 fail=0
+ok()     { pass=$((pass + 1)); }
+not_ok() { echo "FAIL: $*"; fail=$((fail + 1)); }
+check()  { what=$1; shift; if "$@"; then ok; else not_ok "$what"; fi; }
+cr=$(printf '\r')
+dos_text() { [ -s "$1" ] && ! grep -q -v "$cr\$" "$1"; }
+no_holes() { ! grep -q '@[A-Z0-9]*@' "$1"; }
+# ends FILE PART: FILE, without CRs, ends with PART
+ends() { tr -d '\r' < "$1" | tail -c "$(wc -c < "$2")" | cmp -s - "$2"; }
+
+[ -f "$zip" ] || { echo "$zip not found (make dist)" >&2; exit 2; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+names=$(unzip -Z1 "$zip" | tr '\n' ' ')
+check "files: $names" [ "$names" = "SOPWITH.BAT SOPWITH/SOPWITH.EXE SOPWITH/README.TXT SOPWITH/COPYING.TXT SOPWITH/SOPWITH.LIC " ]
+check ".sha256" sh -c "cd build/dist && sha256sum -c --quiet '$(basename "$zip").sha256'"
+mkdir "$tmp/GAMES"
+unzip -q "$zip" -d "$tmp/GAMES"
+d=$tmp/GAMES/SOPWITH
+check "SOPWITH.EXE is the one built" cmp -s "$exe" "$d/SOPWITH.EXE"
+for f in "$d"/*.TXT "$d/SOPWITH.LIC" "$tmp/GAMES/SOPWITH.BAT"; do
+  check "$(basename "$f"): DOS text" dos_text "$f"
+  check "$(basename "$f"): @...@ left" no_holes "$f"
+done
+check "SOPWITH.LIC is LICENSE" ends "$d/SOPWITH.LIC" LICENSE
+check "COPYING.TXT ends with libc16's LICENSE" ends "$d/COPYING.TXT" "$libc16/LICENSE"
+check "README.TXT's version" grep -q "^sopwith16 $version: " "$d/README.TXT"
+check "SOPWITH.EXE's version" grep -q -a "Changed for sopwith16 $version," "$d/SOPWITH.EXE"
+check "the 2003 copyright" grep -q -a "Copyright (C) 1984-2003 David L. Clark" "$d/SOPWITH.EXE"
+
+# -? is the one option that ends by itself, with status 1.
+printf '@ECHO OFF\r\nCD \\GAMES\r\nCALL SOPWITH.BAT -?\r\nIF ERRORLEVEL 1 ECHO RAN >C:\\RAN.TXT\r\nCD \\\r\nCOMMAND /C GAMES\\SOPWITH.BAT -? >C:\\MISSING.TXT\r\n' > "$tmp/STEPS.BAT"
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 "${DOSBOX:-dosbox-x}" \
+  -defaultconf -silent -nogui -nomenu -fastlaunch -set "dosbox machine=cga" \
+  -set "cpu cputype=8086" -set "cpu core=normal" -set "cpu cycles=max" \
+  -c "mount c \"$tmp\"" -c "c:" -c "STEPS.BAT" -c "exit" > /dev/null 2>&1
+check "SOPWITH.BAT runs the game" [ -f "$tmp/RAN.TXT" ]
+check "SOPWITH.BAT elsewhere says so" grep -q "not found" "$tmp/MISSING.TXT"
+
+echo "check-dist: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

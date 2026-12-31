@@ -1,0 +1,13 @@
+# args:
+3400 bios 1f73
+3410 bios 1265
+3420 bios 256b
+3460 moves @countmove@
+3640 moves @countmove@
+3650 key 1d
+3651 key e0
+3652 key 46
+3655 key e0
+3656 key c6
+3658 key 9d
+3800 quit

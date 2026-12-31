@@ -1,0 +1,48 @@
+#!/bin/sh
+# scripts/dist - the DOS package, in build/dist (make dist):
+#
+#   sopwith16-VERSION-dos.zip   SOPWITH.BAT, the launcher, and one
+#                      directory, SOPWITH, holding SOPWITH.EXE,
+#                      README.TXT, COPYING.TXT (notices, where the source
+#                      is, and libc16's license) and SOPWITH.LIC (LICENSE,
+#                      the GPL), in DOS text: a game package of GR-DOS's
+#                      C:\GAMES (its docs/games.md)
+#   sopwith16-VERSION-dos.zip.sha256   as sha256sum writes it
+#
+#   scripts/dist SOPWITH.EXE LIBC16_DIR
+#
+# The zip is the same bytes every time from the same commit and
+# SOPWITH.EXE: its files have the commit's time, in UTC, and no extra
+# attributes. tests/check-dist checks it.
+set -eu
+exe=$1 libc16=$2
+version=$(cat VERSION)
+out=build/dist
+rm -rf "$out"
+pkg=$out/zip/SOPWITH
+mkdir -p "$pkg"
+
+# The memory the program needs, from its MZ header, in KB rounded up:
+# image, minimum allocation and PSP.
+u16() { od -A n -t u2 -j "$1" -N 2 "$exe" | tr -d ' '; }
+memory=$(( ($(u16 4) * 32 - $(u16 8) + $(u16 10) + 16 + 63) / 64 ))
+
+dos() {
+  sed "s/@VERSION@/$version/g; s/@LIBC16@/$(cat "$libc16/VERSION")/g; s/@MEMORY@/$memory/g" |
+    tr -d '\r' | sed 's/$/\r/'
+}
+cp "$exe" "$pkg/SOPWITH.EXE"
+dos < dist/README.TXT > "$pkg/README.TXT"
+cat dist/COPYING.TXT "$libc16/LICENSE" | dos > "$pkg/COPYING.TXT"
+dos < LICENSE > "$pkg/SOPWITH.LIC"
+dos < dist/SOPWITH.BAT > "$out/zip/SOPWITH.BAT"
+
+zip=sopwith16-$version-dos.zip
+stamp=$(TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d%H%M.%S)
+TZ=UTC touch -t "$stamp" "$pkg"/* "$out/zip/SOPWITH.BAT"
+chmod 644 "$pkg"/* "$out/zip/SOPWITH.BAT"
+(cd "$out/zip" && TZ=UTC zip -q -X -D "../$zip" SOPWITH.BAT \
+  SOPWITH/SOPWITH.EXE SOPWITH/README.TXT SOPWITH/COPYING.TXT SOPWITH/SOPWITH.LIC)
+rm -rf "$out/zip"
+(cd "$out" && sha256sum "$zip" > "$zip.sha256")
+ls -l "$out"

@@ -1,0 +1,18 @@
+--- a/swinit.c
++++ b/swinit.c
+@@ -38,6 +38,7 @@
+ 					  on startup.
+ 			2003-01-27	GNU General Public License.
+ 			2003-02-04  GNU public license in -?
++			2026-12-30	sopwith16: Its version in the help text.
+ 			2026-12-30	sopwith16: Ammunition check in initshot.
+ 			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+@@ -148,6 +149,7 @@
+ "SOPWITH, (The Author's Edition)",
+ "(c) Copyright 1984-2003 David L. Clark",
+ "Modification Date:  February 4, 2003",
++"Changed for sopwith16 " SOPWITH16_VERSION ", https://github.com/gr-dos/sopwith16",
+ "",
+ "This program is free software; you can redistribute it and/or modify it under",
+ "the terms of the GNU General Public License as published by the Free Software",

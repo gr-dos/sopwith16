@@ -1,0 +1,34 @@
+# args: -s -k
+3 key 2d
+4 key ad
+6 key 2d
+7 key ad
+9 key 2d
+10 key ad
+12 key 2d
+13 key ad
+15 key 2d
+16 key ad
+25 key 33
+26 key b3
+39 rounds @nobjects@
+40 key 39
+43 key b9
+45 left @nobjects@
+46 key 39
+49 key b9
+51 left @nobjects@
+52 key 39
+55 key b9
+57 left @nobjects@
+58 key 39
+61 key b9
+63 left @nobjects@
+64 key 39
+67 key b9
+69 left @nobjects@
+70 key 39
+73 key b9
+75 left @nobjects@
+77 dump 0
+78 quit
