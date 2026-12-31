@@ -45,7 +45,9 @@ Other files there, not used in the build:
 - sopwith16's patches, `src/` and the rest: GPL, version 2 or later. As
   the GPL asks, each changed file says so, with the date, in its
   Modification History.
-- Scripts that come from hello16 and rogue16 are MIT (`LICENSE-MIT`).
+- Scripts that come from hello16 and rogue16 are MIT (`NOTICE`). That file is not
+  named as a license: with two, GitHub finds no license at a release's
+  commit (`NOASSERTION`), and GR-DOS does not take the release.
 - libc16, linked into `SOPWITH.EXE`, is MIT; its notice is in the
   package's `COPYING.TXT`.
 
