@@ -85,4 +85,4 @@ which ships both with the game. `make dist` fails unless it names this
 GNU GPL, version 2 or any later version: [LICENSE](LICENSE). Sopwith is
 Copyright (C) 1984-2003 David L. Clark. The scripts that come from
 hello16 and rogue16 (`scripts/release`, `scripts/fetch-libc16`,
-`scripts/check-8086`, `tests/release.sh`) are MIT: [LICENSE-MIT](LICENSE-MIT).
+`scripts/check-8086`, `tests/release.sh`) are MIT: [NOTICE](NOTICE).

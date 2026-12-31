@@ -1,3 +1,7 @@
+sopwith16 is under the GNU General Public License, version 2 or any later
+version: see LICENSE. Its scripts that come from hello16 and rogue16, which
+README.md names, are under this license instead:
+
 MIT License
 
 Copyright (c) 2026 Graham Ollis

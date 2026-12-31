@@ -115,6 +115,9 @@ tar xzf "build/dist/$src" -C "$tmp"
 s=$tmp/sopwith16-$version
 check "$src: not the commit's files" [ "$(cd "$s" && find . -type f | sed 's,^\./,,' | LC_ALL=C sort)" = "$(git ls-tree -r --name-only HEAD | LC_ALL=C sort)" ]
 check "$src: vendor/sopwith" sh "$s/scripts/check-vendor" > /dev/null
+# With a second license file at the root, GitHub finds no license at the
+# commit, and GR-DOS refuses the release.
+check "$src: not one license file, LICENSE" [ "$(cd "$s" && ls -d * | grep -i -E 'licen[sc]e|copying|copyright')" = LICENSE ]
 for f in VERSION LICENSE dist16.source; do
   check "$src: $f" cmp -s "$f" "$s/$f"
 done
