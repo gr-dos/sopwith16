@@ -24,21 +24,33 @@ jobs=${JOBS:-$(nproc)}
 rm -rf "$run"
 mkdir -p "$run/scripts"
 
-# addr NAME: a variable's offset in DGROUP, from the map
-addr() { awk -v n="_$1" '$2 == n { sub(/.*:/, "", $1); print substr($1, 1, 4) }' "$map"; }
+# The addresses the scripts poke and read. A wrong one would damage the
+# game, so nothing runs without all of them.
+explseed=$(sh "$here/addr" "$map" explseed) &&
+  nobjects=$(sh "$here/addr" "$map" nobjects) &&
+  countmove=$(sh "$here/addr" "$map" countmove) || exit 2
 for g in "$here"/games/*.game; do
-  sed "s/@explseed@/$(addr explseed)/; s/@nobjects@/$(addr nobjects)/; s/@countmove@/$(addr countmove)/" \
+  sed "s/@explseed@/$explseed/; s/@nobjects@/$nobjects/; s/@countmove@/$countmove/" \
     "$g" > "$run/scripts/$(basename "$g")"
 done
 printf '# args: -?\n' > "$run/scripts/help.game"
+# -p is not an option (docs/PROVENANCE.md); -j, -q and -x are.
+printf '# args: -p1\n' > "$run/scripts/badopt.game"
+printf '# args: -s -j -q -x\n20 quit\n' > "$run/scripts/options.game"
+# 4 KB more than it takes to load the program, by its MZ header: not
+# enough for the objects, which are 11,800 bytes.
+u16() { od -A n -t u2 -j "$1" -N 2 "$exe" | tr -d ' '; }
+load=$(($(u16 4) * 32 - $(u16 8) + $(u16 10) + 16))
+printf '# args: -s -k\n0 memory %x\n20 quit\n' $((load + 256)) > "$run/scripts/nomem.game"
 
 # NAME MACHINE, longest first
 { for g in $games; do echo "$g cga"; done
   for m in ega vgaonly tandy; do echo "single $m"; done
-  for g in rounds menu wait help; do echo "$g cga"; done; } |
+  for g in rounds menu wait help badopt options nomem; do echo "$g cga"; done; } |
 xargs -P "$jobs" -L 1 sh -c 'MACHINE=$5 sh "$0/play.sh" "$1" "$2" "$3/scripts/$4.game" "$3/$4-$5"' \
   "$here" "$play" "$exe" "$run"
 
+text()  { tr -d '\r' < "$run/$1/TEXT.TXT" 2>/dev/null; }
 log()   { cat "$run/$1/LOG.TXT" 2>/dev/null; }
 has()   { log "$1" | grep -qx "$2"; }
 same()  { log "$1" | cmp -s - "$here/golden/$2.log"; }
@@ -60,8 +72,38 @@ for g in menu wait; do
   check "$g: text mode" has $g-cga "mode 3"
   check "$g: interrupt vectors" has $g-cga "vectors ok"
 done
-check "help: exit status" has help-cga "exit 1"
-check "help: text mode" has help-cga "mode 3"
+
+# The help, which must list the options getflags is given, and no others.
+opts=$(sed -n 's/^[[:space:]]*"\([a-z&]*\)&:",$/\1/p' build/src/swinit.c |
+  tail -1 | tr '&' '\n' | sort | tr -d '\n')
+listed=$(text help-cga | sed -n 's/^ *-\([a-z]\)[^ ]* *: .*/\1/p' | sort | tr -d '\n')
+check "help: lists '$listed', the game takes '$opts'" [ -n "$opts" -a "$listed" = "$opts" ]
+for g in help badopt; do
+  check "$g: exit status" has $g-cga "exit 1"
+  check "$g: text mode" has $g-cga "mode 3"
+  check "$g: no help" grep -q "^Usage:  sopwith" "$run/$g-cga/TEXT.TXT"
+done
+check "options: -s -j -q -x not taken" has options-cga "exit 255"
+
+# No memory for the objects: a message and status 1, with no video mode
+# set and the clock (the second interrupt the game takes) never taken.
+check "nomem: says '$(text nomem-cga)'" [ "$(text nomem-cga)" = "SOPWITH: not enough memory" ]
+for l in "end 0" "exit 1" "mode 3" "vectors ok"; do
+  check "nomem: not '$l'" has nomem-cga "$l"
+done
+
+# tests/addr takes one good address and nothing else.
+bad() {
+  printf "$1" > "$run/bad.map"
+  ! sh "$here/addr" "$run/bad.map" x > "$run/bad.out" 2>&1 &&
+    grep -q "bad.map: _x: " "$run/bad.out"
+}
+printf '05fd:4dfe*     _x\n05fd:4e00      _xx\n' > "$run/good.map"
+check "addr: a good map" [ "$(sh "$here/addr" "$run/good.map" x)" = 4dfe ]
+check "addr: missing" bad '05fd:4e00      _xx\n'
+check "addr: twice" bad '05fd:4dfe      _x\n05fd:4e00      _x\n'
+check "addr: not hexadecimal" bad '05fd:4dzz      _x\n'
+check "addr: short" bad '05fd:4d      _x\n'
 
 echo "$pass passed, $fail failed"
 [ "$fail" -ne 0 ] || [ "${KEEP:-0}" = 1 ] || rm -rf "$run"

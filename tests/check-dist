@@ -3,9 +3,9 @@
 # DOS text with nothing left to fill in, the licenses whole, the version,
 # and that SOPWITH.BAT runs the game from C:\GAMES under DOSBox-X.
 #
-#   tests/check-dist SOPWITH.EXE LIBC16_DIR
+#   tests/check-dist SOPWITH.EXE LIBC16_DIR PLAY.EXE
 set -u
-exe=$1 libc16=$2
+exe=$1 libc16=$2 play=$3
 version=$(cat VERSION)
 zip=build/dist/sopwith16-$version-dos.zip
 pass=0 fail=0
@@ -38,13 +38,50 @@ check "README.TXT's version" grep -q "^sopwith16 $version: " "$d/README.TXT"
 check "SOPWITH.EXE's version" grep -q -a "Changed for sopwith16 $version," "$d/SOPWITH.EXE"
 check "the 2003 copyright" grep -q -a "Copyright (C) 1984-2003 David L. Clark" "$d/SOPWITH.EXE"
 
-# -? is the one option that ends by itself, with status 1.
-printf '@ECHO OFF\r\nCD \\GAMES\r\nCALL SOPWITH.BAT -?\r\nIF ERRORLEVEL 1 ECHO RAN >C:\\RAN.TXT\r\nCD \\\r\nCOMMAND /C GAMES\\SOPWITH.BAT -? >C:\\MISSING.TXT\r\n' > "$tmp/STEPS.BAT"
+# -? is the one option that ends by itself, with status 1. The game writes
+# through the BIOS, so PLAY (tests/dos/play.c) runs the launcher, noting
+# what is written in TEXT.TXT. IF ERRORLEVEL n is n or more.
+crlf() { sed 's/$/\r/' > "$tmp/$1"; }
+cp "$play" "$tmp/PLAY.EXE"
+crlf NONE.TXT < /dev/null
+crlf RUN.BAT <<'E'
+@ECHO OFF
+CD \GAMES
+CALL SOPWITH.BAT -?
+IF ERRORLEVEL 2 GOTO MORE
+IF ERRORLEVEL 1 GOTO ONE
+ECHO 0 >C:\STATUS.TXT
+GOTO END
+:MORE
+ECHO 2 or more >C:\STATUS.TXT
+GOTO END
+:ONE
+ECHO 1 >C:\STATUS.TXT
+:END
+CD \
+E
+crlf STEPS.BAT <<'E'
+@ECHO OFF
+PLAY %COMSPEC% NONE.TXT LOG.TXT /C RUN.BAT
+CD \
+COMMAND /C GAMES\SOPWITH.BAT -? >C:\MISSING.TXT
+E
 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 "${DOSBOX:-dosbox-x}" \
   -defaultconf -silent -nogui -nomenu -fastlaunch -set "dosbox machine=cga" \
   -set "cpu cputype=8086" -set "cpu core=normal" -set "cpu cycles=max" \
   -c "mount c \"$tmp\"" -c "c:" -c "STEPS.BAT" -c "exit" > /dev/null 2>&1
-check "SOPWITH.BAT runs the game" [ -f "$tmp/RAN.TXT" ]
+status=$(tr -d '\r ' < "$tmp/STATUS.TXT" 2>/dev/null)
+said() { tr -d '\r' < "$tmp/TEXT.TXT" | grep -q -x -F "$1"; }
+check "SOPWITH.BAT -?: status '$status', not 1" [ "$status" = 1 ]
+check "SOPWITH.BAT -?: no title" said "SOPWITH, (The Author's Edition)"
+check "SOPWITH.BAT -?: not version $version" said "Changed for sopwith16 $version, https://github.com/gr-dos/sopwith16"
+check "SOPWITH.BAT -?: no usage" said "Usage:  sopwith [options]"
+
+# The memory README.TXT asks for is enough.
+kb=$(tr -d '\r' < "$d/README.TXT" | sed -n 's/.*needs about \([0-9]*\) KB of free memory.*/\1/p')
+printf '# args: -s -k\n0 memory %x\n20 quit\n' $((${kb:-0} * 64)) > "$tmp/mem.game"
+LIMIT=60 sh tests/play.sh "$play" "$d/SOPWITH.EXE" "$tmp/mem.game" "$tmp/mem"
+check "does not run in README.TXT's '$kb' KB" grep -q -x "exit 255" "$tmp/mem/LOG.TXT"
 check "SOPWITH.BAT elsewhere says so" grep -q "not found" "$tmp/MISSING.TXT"
 
 echo "check-dist: $pass passed, $fail failed"

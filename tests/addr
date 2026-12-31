@@ -1,0 +1,15 @@
+#!/bin/sh
+# tests/addr - a variable's offset in DGROUP, as 4 hex digits, from a wlink
+# map. Fails, saying why, unless the map has exactly one good address for it.
+#
+#   tests/addr MAP NAME
+awk -v n="_$2" -v map="$1" '
+  $2 == n && NF == 2 { count++; a = $1 }
+  function bad(why) { print map ": " n ": " why > "/dev/stderr"; exit 1 }
+  END {
+    if (!count) bad("not in the map")
+    if (count > 1) bad(count " addresses, not one")
+    sub(/[*+]+$/, "", a)
+    if (a !~ /^[0-9a-f][0-9a-f][0-9a-f][0-9a-f]:[0-9a-f][0-9a-f][0-9a-f][0-9a-f]$/) bad("bad address \"" a "\"")
+    print substr(a, 6)
+  }' "$1"

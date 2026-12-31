@@ -59,7 +59,7 @@ Unix line ends, then applies:
 | `0001-wasm.patch` | `sw.ha`, `_inta.asm`, `swgrph.asm`, `swutil.asm` | Written for MASM; Open Watcom's assembler wants operand sizes stated and no symbol defined twice |
 | `0002-watcom-libc16.patch` | several `.c` | Counters changed by the timer interrupt are `volatile`; `main` and library functions are declared as libc16 has them; a missing return value; three helpers move to `src/port16.asm` |
 | `0003-fixes.patch` | `swinit.c`, `swmain.c`, `swtitle.c` | The repairs below |
-| `0004-version.patch` | `swinit.c` | The help (`-?`) names sopwith16 and its version |
+| `0004-version.patch` | `swinit.c` | The help (`-?`) names sopwith16 and its version, and lists `-x`, which the game takes, in place of `-p#`, which it does not |
 
 `src/port16.asm` has port input and output and a far copy. `src/swmult.c`
 replaces `SWMULTIO.C`, the network game, which the 2003 release's own
@@ -75,8 +75,11 @@ These are the only intended differences in play.
 - **The clock.** Every tick adds to the moves the game owes, at the title
   and menus too. The original then races to play them all,
   and after about three minutes the 16-bit count overflows and
-  the game does not move at all. Here it never owes more than one move.
-  A PC too slow to keep up plays slower, where the original
+  the game does not move at all. Here a tick adds nothing once two moves
+  are owed, so it never owes more than two and a remainder (35 units, at
+  15 a move and 10 a tick). A PC too slow to keep up plays slower, where the original
   tries to catch up.
 - **Objects.** The table of objects, from `malloc`, is cleared before it
-  is used.
+  is used. If there is no memory for it, the game says so and ends with
+  status 1, before it sets the video mode or any interrupt; the original
+  does not check.

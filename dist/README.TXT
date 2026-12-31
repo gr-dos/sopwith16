@@ -21,7 +21,7 @@ Unzip the package anywhere, such as C:\GAMES:
 
 In C:\GAMES, type SOPWITH. Or run C:\GAMES\SOPWITH\SOPWITH.EXE from any
 directory. It needs no PATH and nothing in the environment, writes no
-files, and takes about @MEMORY@ KB of memory.
+files, and needs about @MEMORY@ KB of free memory.
 
 
 Playing

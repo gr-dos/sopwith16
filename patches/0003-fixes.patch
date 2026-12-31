@@ -19,22 +19,27 @@
  	if ( !( ob = allocobj() ) )
 --- a/swmain.c
 +++ b/swmain.c
-@@ -23,6 +23,7 @@
+@@ -23,6 +23,8 @@
  			87-04-06	Computer plane avoiding oxen.
  			96-12-26	Speed up game a bit
  			2003-01-27	GNU General Public License
-+			2026-12-30	sopwith16: Clear the objects.
++			2026-12-30	sopwith16: Clear the objects, and end if
++					there is no memory for them.
  			2026-12-30	sopwith16: Open Watcom C, libc16.
  */
  #include	"sw.h"
-@@ -143,6 +144,7 @@
- void	*malloc();
+@@ -144,6 +146,11 @@
  
  	nobjects = (OBJECTS *)malloc( 100 * sizeof( OBJECTS ) );
-+	setmem( nobjects, 100 * sizeof( OBJECTS ), 0 );
  	_systype = PCDOS;
++	if ( !nobjects ) {
++		puts( "SOPWITH: not enough memory\r\n" );
++		exit( 1 );
++	}
++	setmem( nobjects, 100 * sizeof( OBJECTS ), 0 );
  
  	swinit( argc, argv );
+ 	setjmp( envrestart );
 --- a/swtitle.c
 +++ b/swtitle.c
 @@ -23,6 +23,9 @@
@@ -55,12 +60,13 @@
  extern	volatile int movetick;		/* Move synchronization   */
  extern	int	displx, disprx; 	/* Display left and right bounds  */
  extern	BOOL	dispinit;		/* Initalized display flag.	  */
-@@ -169,7 +173,8 @@
+@@ -169,7 +173,9 @@
  	/*--- DLC 96/12/27
  	++movetick;
  	----------------*/
 -	movetick+=10;
-+	if ( movetick < movemax * 2 )	/* owe one move at most */
++	if ( movetick < movemax * 2 )	/* so 35 at most: two moves
++					   of 15 and a remainder */
 +		movetick+=10;
  #ifdef	IBMPC
  	soundadj();

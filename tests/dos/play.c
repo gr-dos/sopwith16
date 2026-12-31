@@ -2,7 +2,7 @@
  * play - run the game from a script and log its screen at every clock tick
  *
  * Copyright (C) 2026 The sopwith16 authors.  GNU General Public License,
- * version 2 or (at your option) any later version; see COPYING.
+ * version 2 or (at your option) any later version; see LICENSE.
  *
  *   PLAY PROGRAM SCRIPT LOG [ARGUMENTS]
  *
@@ -24,12 +24,17 @@
  *                   number of moves the game has made
  *   TICK light      from now on the screen is not summed, which takes an
  *                   8088 longer than a tick
+ *   0 memory PARAS  PROGRAM is run with PARAS (hex) paragraphs of memory free
  *   TICK quit       PROGRAM is ended from outside, with exit status 255
  *
  * LOG gets a line "TICK SUM SPEAKER" for every tick on which either
  * changed (SUM in hex, SPEAKER 1 when the timer drives it), then the exit
  * status, the video mode and "vectors ok" if INT 5, 9, 1Bh and 1Ch are
  * what they were.
+ *
+ * TEXT.TXT gets what PROGRAM writes through the BIOS (INT 10h, function
+ * 0Eh), as the game does, so it cannot be redirected; "{mode N}" is where
+ * it set video mode N.
  *
  * Keys go through the keyboard controller's "write output buffer" command
  * (D2h), so the game reads them from port 60h in its own INT 9 handler.
@@ -78,6 +83,12 @@ static void __far *clock0;
 static int ints[4] = { 5, 9, 0x1b, 0x1c };
 static void __far *vec[4];
 static void (__interrupt __far *old8)();
+/* video.asm */
+extern void __interrupt __far video();
+extern void (__interrupt __far * __far old10)();
+extern char said[];
+extern int nsaid;
+static unsigned paras;
 
 #define VECTOR(n) (*(void __far * __far *)MK_FP(0, (n) * 4))
 #define BIOSW(o)  (*(unsigned __far *)MK_FP(0x40, (o)))
@@ -159,6 +170,33 @@ static void __interrupt __far timer(void)
 }
 
 
+/* Takes all the memory but PARAS paragraphs of the largest free block. */
+static unsigned take(unsigned paras)
+{
+    union REGS r;
+
+    r.h.ah = 0x48;
+    r.x.bx = 0xffff;
+    intdos(&r, &r);
+    if (r.x.bx <= paras + 1)
+        return 0;
+    r.x.bx -= paras + 1;
+    r.h.ah = 0x48;
+    intdos(&r, &r);
+    return r.x.cflag ? 0 : r.x.ax;
+}
+
+static void give(unsigned seg)
+{
+    union REGS r;
+    struct SREGS s;
+
+    segread(&s);
+    s.es = seg;
+    r.h.ah = 0x49;
+    intdosx(&r, &r, &s);
+}
+
 static void die(const char *what, const char *arg)
 {
     fputs("play: ", stdout);
@@ -194,9 +232,15 @@ static void script(const char *name)
         act[nact].what = *p;
         if (p[0] == 'l' && p[1] == 'e')
             act[nact].what = 'L';               /* left, not light */
+        if (p[0] == 'm' && p[1] == 'e')
+            act[nact].what = 'M';               /* memory, not moves */
         while (*p > ' ')
             p++;
         act[nact].arg = (unsigned)strtoul(p, &p, 16);
+        if (act[nact].what == 'M') {
+            paras = act[nact].arg;
+            continue;
+        }
         nact++;
     }
     fclose(f);
@@ -208,7 +252,7 @@ int main(int argc, char **argv)
     static char buf[512];
     union REGS r;
     int i, rc, ok;
-    unsigned n;
+    unsigned n, taken = 0;
     FILE *f;
 
     if (argc < 4)
@@ -221,6 +265,10 @@ int main(int argc, char **argv)
         vec[i] = VECTOR(ints[i]);
     clock0 = VECTOR(0x1c);
     old8 = _dos_getvect(8);
+    if (paras && !(taken = take(paras)))
+        die("cannot limit the memory", "");
+    old10 = _dos_getvect(0x10);
+    _dos_setvect(0x10, video);
     _dos_setvect(8, timer);
     {
         char *log = argv[3];
@@ -230,6 +278,9 @@ int main(int argc, char **argv)
         argv[3] = log;
     }
     _dos_setvect(8, old8);
+    _dos_setvect(0x10, old10);
+    if (taken)
+        give(taken);
     ok = 1;
     for (i = 0; i < 4; i++)
         if (vec[i] != VECTOR(ints[i]))
@@ -265,6 +316,18 @@ int main(int argc, char **argv)
     fputs(ok ? "\nvectors ok\n" : "\nvectors changed\n", f);
     fclose(f);
 
+    f = fopen("TEXT.TXT", "wb");
+    if (f) {
+        for (i = 0; i < nsaid; i++)
+            if (said[i] == 1) {
+                fputs("{mode ", f);
+                num(said[++i], 10, f);
+                fputs("}", f);
+            } else {
+                fputc(said[i], f);
+            }
+        fclose(f);
+    }
     for (i = 0; i < DUMPS; i++)
         if (dumped[i]) {
             dname[6] = (char)('0' + i);

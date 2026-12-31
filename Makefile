@@ -105,11 +105,12 @@ $(TOOLS_ENV): $(LIBC16)
 	  && printf 'WATCOM=%s\nexport WATCOM\n' "$$watcom" > $@
 
 # tests/dos/play.c, which plays a script and logs the screen.
-$(TEST)/PLAY.EXE: tests/dos/play.c $(LIBC16) $(TOOLS_ENV)
+$(TEST)/PLAY.EXE: tests/dos/play.c tests/dos/video.asm $(LIBC16) $(TOOLS_ENV)
 	@mkdir -p $(TEST)
 	$(WATCOM_ENV) && wcc $(CFLAGS) -wx -we -fo=$(TEST)/play.obj $<
+	$(WATCOM_ENV) && wasm $(AFLAGS) -fo=$(TEST)/video.obj tests/dos/video.asm
 	$(WATCOM_ENV) && wlink $(LDOPTS) format dos name $@ \
-	  file $(TEST)/play.obj library $(LIBC16)
+	  file $(TEST)/play.obj file $(TEST)/video.obj library $(LIBC16)
 
 test: check-8086 build/SOPWITH.EXE $(TEST)/PLAY.EXE
 	sh tests/run.sh build/SOPWITH.EXE build/sopwith.map $(TEST)/PLAY.EXE
@@ -131,7 +132,7 @@ test-dist: dist $(TEST)/PLAY.EXE
 	cp $(ZIP) build/first.zip
 	sh scripts/dist build/SOPWITH.EXE $(LIBC16_DIR) > /dev/null
 	cmp build/first.zip $(ZIP) && rm build/first.zip
-	sh tests/check-dist build/SOPWITH.EXE $(LIBC16_DIR)
+	sh tests/check-dist build/SOPWITH.EXE $(LIBC16_DIR) $(TEST)/PLAY.EXE
 
 check-vendor:
 	sh scripts/check-vendor

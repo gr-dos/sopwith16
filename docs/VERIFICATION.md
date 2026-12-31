@@ -30,7 +30,9 @@ result.
 | Leaving with Break | the enhanced keyboard's `E0 46` | status 0, text mode, interrupts 5, 9, 1Bh and 1Ch restored |
 | Ammunition | 3 rounds, 6 shots | stops at 0; the original goes to -3 |
 | A wait at the title | 3,400 ticks (3.1 minutes) | 120 moves in the next 180 ticks, as without; the original's screen does not change again |
-| The package | `make test-dist` | complete, builds to the same bytes twice, runs from `C:\GAMES` |
+| Too little memory | 4 KB more free than it takes to load the program | a message and status 1; no video mode set, no interrupt taken |
+| Options | `-?`, `-p1`, `-s -j -q -x` | the help lists exactly the options the game takes; an unknown one shows the help, status 1 |
+| The package | `make test-dist` | complete, builds to the same bytes twice; `SOPWITH.BAT -?` in `C:\GAMES` shows this version's help, status 1; runs in the memory `README.TXT` asks for |
 
 Speed, measured once by hand on DOSBox-X's 8086, computer game: at 20,000
 cycles both programs make 364 moves in 546 ticks. At 300 cycles, a rough

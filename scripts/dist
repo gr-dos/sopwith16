@@ -23,9 +23,11 @@ pkg=$out/zip/SOPWITH
 mkdir -p "$pkg"
 
 # The memory the program needs, from its MZ header, in KB rounded up:
-# image, minimum allocation and PSP.
+# image, minimum allocation and PSP, and the table of 100 objects of 118
+# bytes it allocates (swmain.c), with 2 KB for the environment, DOS and
+# the heap's own use. tests/check-dist runs the game in this much.
 u16() { od -A n -t u2 -j "$1" -N 2 "$exe" | tr -d ' '; }
-memory=$(( ($(u16 4) * 32 - $(u16 8) + $(u16 10) + 16 + 63) / 64 ))
+memory=$(( ($(u16 4) * 32 - $(u16 8) + $(u16 10) + 16 + (100 * 118 + 2048) / 16 + 63) / 64 ))
 
 dos() {
   sed "s/@VERSION@/$version/g; s/@LIBC16@/$(cat "$libc16/VERSION")/g; s/@MEMORY@/$memory/g" |
