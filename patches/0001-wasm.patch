@@ -1,0 +1,171 @@
+--- a/_inta.asm
++++ b/_inta.asm
+@@ -20,6 +20,7 @@
+ ;			87-03-10	Microsoft compiler
+ ;			94-12-18	C6 Compiler
+ ;			2003-01-27	GNU General Public License
++;			2026-12-30	sopwith16: Open Watcom assembler.
+ ;	Usage:
+ ;		---------------------------------------------------
+ ;
+@@ -76,26 +77,26 @@
+ ;
+ 
+ _int1vec:
+-	push	CS:i0
++	push	word ptr CS:i0
+ 	jmp	common
+ _int2vec:
+-	push	CS:i1
++	push	word ptr CS:i1
+ 	jmp	common
+-	push	CS:i2
++	push	word ptr CS:i2
+ 	jmp	common
+-	push	CS:i3
++	push	word ptr CS:i3
+ 	jmp	common
+-	push	CS:i4
++	push	word ptr CS:i4
+ 	jmp	common
+-	push	CS:i5
++	push	word ptr CS:i5
+ 	jmp	common
+-	push	CS:i6
++	push	word ptr CS:i6
+ 	jmp	common
+-	push	CS:i7
++	push	word ptr CS:i7
+ 	jmp	common
+-	push	CS:i8
++	push	word ptr CS:i8
+ 	jmp	common
+-	push	CS:i9
++	push	word ptr CS:i9
+ 	jmp	common
+ 
+ ;
+@@ -113,12 +114,12 @@
+ 	pop	BX			; get interrupt table offset from stack
+ 
+ 	pushf				; old routine flags
+-	push	_inttab[BX+6]		;	      CS
+-	push	_inttab[BX+4]		;	      IP
++	push	word ptr _inttab[BX+6]		;	      CS
++	push	word ptr _inttab[BX+4]		;	      IP
+ 	push	DS			; new routine DS
+ 	pushf				;	      flags
+ 	push	CS			;	      CS
+-	push	_inttab[BX+0]		;	      IP
++	push	word ptr _inttab[BX+0]		;	      IP
+ 
+ 
+ 	sub	SP,12			; restore BX,DS
+--- a/sw.ha
++++ b/sw.ha
+@@ -19,6 +19,7 @@
+ ;			84-06-12	PCjr Speed-up
+ ;			87-03-04	Missile and starburst support
+ ;			2003-01-27	GNU General Public License
++;			2026-12-30	sopwith16: Open Watcom assembler.
+ ;
+ ;-----------------------------------------------------------------------------
+ 
+@@ -57,8 +58,6 @@
+ K_STARBURST	equ	2000H
+ K_ASYNACK	equ	40H
+ 
+-K_ASYNACK	equ	40H
+-
+ 
+ OB_STATE	equ	0		; Object list element
+ OB_X		equ	2
+--- a/swgrph.asm
++++ b/swgrph.asm
+@@ -20,6 +20,7 @@
+ ;			87-03-13	Splatted ox display
+ ;			94-12-18	C6 Compiler
+ ;			2003-01-27	GNU General Public License
++;			2026-12-30	sopwith16: Open Watcom assembler.
+ ;
+ ;
+ 
+@@ -194,9 +195,9 @@
+ 	cld				; clear direction flag
+ 	cmp	word ptr dispinit,1	; first display after initialization?
+ 	je	dg1			;   YES - skip erase of old ground
+-	cmp	dispdx,0		;	  is screen moving?
++	cmp	word ptr dispdx,0		;	  is screen moving?
+ 	jnz	dg0			;	  YES - continue
+-	cmp	forcdisp,0		;	  NO  - is display to be forced
++	cmp	word ptr forcdisp,0		;	  NO  - is display to be forced
+ 	jnz	dg0			;		YES - continue
+ 	ret				;		NO  - return
+ 
+@@ -413,7 +414,7 @@
+ ;		DI - pointer to first video ram byte to use
+ 
+ putc0:
+-	mov	retcode,0		; zero return code
++	mov	byte ptr retcode,0		; zero return code
+ putc1:
+ 	push	AX			; save segment lengths AL
+ 	push	DI			; save current video ram location
+--- a/swutil.asm
++++ b/swutil.asm
+@@ -24,6 +24,7 @@
+ ;			87-04-09	Fix to non-IBM keyboard.
+ ;			94-12-18	C6 Compiler
+ ;			2003-01-27	GNU General Public License
++;			2026-12-30	sopwith16: Open Watcom assembler.
+ ;
+ 
+ 
+@@ -74,7 +75,7 @@
+ 	mov	BX,[BP+06]
+ 	mov	DS,BX
+ 
+-	mov	ctlbflag,1		; flag control break
++	mov	word ptr ctlbflag,1		; flag control break
+ 
+ 	pop	BP			; restore registers
+ 	pop	BX
+@@ -136,7 +137,7 @@
+ ki1:	cmp	BL,99H			; release of P key ( pause )
+ 	jne	ki15			;  NO - continue
+ 	mov	byte ptr paused,1	;  YES- flag in pause mode
+-	cmp	_systype,PCDOS		;	running under DOS on PC?
++	cmp	word ptr _systype,PCDOS		;	running under DOS on PC?
+ 	jne	ki11			;	   NO - skip
+ 	mov	AL,20H			;	   YES- signal end of interrupt
+ 	out	20H,AL			;
+@@ -192,7 +193,7 @@
+ ki3:	or	currkey,AX		;   NO -set bit in current key word
+ 	or	nextkey,AX		;	set bit in next key word
+ 
+-kiret:	cmp	_systype,PCDOS		; running under DOS on PC?
++kiret:	cmp	word ptr _systype,PCDOS		; running under DOS on PC?
+ 	jne	ki5			;   NO - skip
+ 
+ 	cli				; prevent interrupts
+@@ -232,7 +233,7 @@
+ getc2:	cmp	word ptr ibmkeybd,0	; Using IBM lookalike keyboard?
+ 	jz	getc3			;   NO - jump to non-IBM code
+ 	cli				; turn off interrupts
+-	push	nextkey 		; save word to be returned
++	push	word ptr nextkey 		; save word to be returned
+ 	mov	AX,currkey		; reset to current keyboard status
+ 	mov	nextkey,AX		;
+ 	pop	AX			; return current keyboard word
+@@ -668,11 +669,6 @@
+ 
+ 
+ 
+-OB	equ	@AB
+-X	equ	@AB+2
+-Y	equ	@AB+4
+-
+-
+ setdxdy:
+ 	push	BP			; save frame pointer
+ 	mov	BP,SP			; access stack pointer

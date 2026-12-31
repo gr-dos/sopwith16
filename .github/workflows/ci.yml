@@ -1,0 +1,54 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # make fetches the pinned libc16 release (scripts/fetch-libc16) and
+      # the Open Watcom snapshot it names; the snapshot is cached per pin.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/tools
+          key: libc16-tools-ubuntu-24.04-${{ hashFiles('scripts/fetch-libc16') }}
+
+      - name: Install DOSBox-X, patch and zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dosbox-x patch zip
+
+      - name: Check the vendored Sopwith source
+        run: make check-vendor
+
+      - name: Build
+        run: make
+
+      # The scripted games, frame for frame as the original plays them.
+      - name: Test (DOSBox-X, 8086)
+        run: make test KEEP=1
+
+      - name: Test the DOS package
+        run: make test-dist
+
+      - name: Test the release script
+        run: sh tests/release.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: sopwith16-dos
+          path: |
+            build/dist/sopwith16-*-dos.zip
+            build/dist/sopwith16-*-dos.zip.sha256
+            build/sopwith.map
+            build/run/*/LOG.TXT
+          if-no-files-found: ignore

@@ -1,0 +1,203 @@
+--- a/bmblib.c
++++ b/bmblib.c
+@@ -15,11 +15,15 @@
+ 	Modification History:
+ 			94-12-19	Original development
+ 			2003-01-27	GNU General Public License
++			2026-12-30	sopwith16: Open Watcom C, libc16;
++					port and block moves in port16.asm
+ */
+ 
+ 
+ #include "dos.h"
+ #include "sw.h"
++#include "ctype.h"
++#include "stdlib.h"
+ #include "string.h"
+ 
+ 
+@@ -150,21 +154,6 @@
+ }
+ 
+ 
+-int inportb(unsigned port)
+-{
+-    return(inp(port));
+-}
+-
+-
+-void movblock(unsigned int srcoff,unsigned int srcseg,
+-	      unsigned int destoff,unsigned int destseg,
+-	      unsigned int count)
+-{
+-    movedata(srcseg,srcoff,destseg,destoff,count);
+-}
+-
+-
+-
+ void movmem(void *src,void *dest,unsigned count)
+ {
+     memmove(dest,src,count);
+@@ -172,12 +161,6 @@
+ 
+ 
+ 
+-int outportb(unsigned port,int data)
+-{
+-    return(outp(port,data));
+-}
+-
+-
+ void setmem(void *dest,unsigned count,int c)
+ {
+     memset(dest,c,count);
+@@ -199,27 +182,6 @@
+     outrv->axr=regs.x.ax;
+     outrv->bxr=regs.x.bx;
+     outrv->cxr=regs.x.cx;
+-    outrv->dxr=regs.x.dx;
+-    outrv->dsr=segregs.ds;
+-    return(rc);
+-}
+-
+-
+-int sysint21(struct regval *inrv,struct regval *outrv)
+-{
+-union REGS regs;
+-struct SREGS segregs;
+-int rc;
+-
+-    regs.x.ax=inrv->axr;
+-    regs.x.bx=inrv->bxr;
+-    regs.x.cx=inrv->cxr;
+-    regs.x.dx=inrv->dxr;
+-    segregs.ds=inrv->dsr;
+-    rc=intdosx(&regs,&regs,&segregs);
+-    outrv->axr=regs.x.ax;
+-    outrv->bxr=regs.x.bx;
+-    outrv->cxr=regs.x.cx;
+     outrv->dxr=regs.x.dx;
+     outrv->dsr=segregs.ds;
+     return(rc);
+--- a/swasynio.c
++++ b/swasynio.c
+@@ -22,6 +22,7 @@
+ 			96-12-26	Remove IMAGINET network card
+ 					  card address in "multaddr".
+ 			2003-01-27	GNU General Public License
++			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+ #include	"sw.h"
+ 
+@@ -30,7 +31,7 @@
+ 
+ extern	int	player; 		/* Pointer to player's object       */
+ extern	GAMES	swgames[], *currgame;	/* Game parameters and current game */
+-extern	int	counttick, countmove;	/* Performance counters 	    */
++extern	volatile int counttick; extern int countmove;	/* Performance counters 	    */
+ extern	MULTIO	*multbuff;		/* Communications buffer	    */
+ extern	OBJECTS oobjects[];		/* Original plane object description*/
+ extern	int	dispmult(),		/*  Display and move functions	    */
+--- a/swauto.c
++++ b/swauto.c
+@@ -26,6 +26,7 @@
+ 			87-04-06	Computer plane avoiding oxen.
+ 			87-04-09	Don't attack until closer.
+ 			2003-01-27	GNU General Public License
++			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+ #include	"sw.h"
+ 
+@@ -231,7 +232,7 @@
+ 		&& ( ob->ob_angle != ( 3*ANGLES/4 ))){
+ 		ob->ob_flaps = -1;
+ 		ob->ob_accel = MAX_THROTTLE;
+-		return;
++		return( 0 );
+ 	}
+ 
+ 	x = ob->ob_x;
+--- a/swinit.c
++++ b/swinit.c
+@@ -38,6 +38,7 @@
+ 					  on startup.
+ 			2003-01-27	GNU General Public License.
+ 			2003-02-04  GNU public license in -?
++			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+ #include	"sw.h"
+ 
+@@ -88,7 +89,7 @@
+ extern	OLDWDISP wdisp[];		/* World display status 	    */
+ extern	int	splatox;		/* Display splatted ox		    */
+ extern	int	oxsplatted;		/* An ox has been splotted	    */
+-extern	int	movetick, movemax;	/* Move timing			    */
++extern	volatile int movetick; extern int movemax;	/* Move timing			    */
+ 
+ extern	int	dispcomp(),		/*  Display and move functions	    */
+ 		movecomp(),
+@@ -115,7 +116,7 @@
+ extern	OBJECTS *allocobj();
+ 
+ extern	int	 swbreak(), swtick(), swshfprt(), swkeyint();
+-extern	int	 counttick, countmove;	 /* Performance counters   */
++extern	volatile int counttick; extern int countmove;	 /* Performance counters   */
+ 
+ 
+ extern	int	sintab[];		/*  sine table based on angles	  */
+--- a/swmain.c
++++ b/swmain.c
+@@ -23,6 +23,7 @@
+ 			87-04-06	Computer plane avoiding oxen.
+ 			96-12-26	Speed up game a bit
+ 			2003-01-27	GNU General Public License
++			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+ #include	"sw.h"
+ 
+@@ -34,8 +35,8 @@
+ int	numtarg[2];			/* Number of active targets by color*/
+ int	savemode;			/* Saved PC display mode	    */
+ int	tickmode;			/* Tick action to be performed	    */
+-int	counttick, countmove;		/* Performance counters 	    */
+-int	movetick, movemax;		/* Move timing			    */
++volatile int counttick; int countmove;	/* Performance counters 	    */
++volatile int movetick; int movemax;	/* Move timing			    */
+ 
+ int	gamenum;			/* Current game number		    */
+ int	gmaxspeed, gminspeed;		/* Speed range based on game number */
+@@ -135,11 +136,11 @@
+ #endif
+ 
+ 
+-main( argc, argv )
++int __watcall main( argc, argv )
+ int	argc;
+ char	*argv[];
+ {
+-char	*malloc();
++void	*malloc();
+ 
+ 	nobjects = (OBJECTS *)malloc( 100 * sizeof( OBJECTS ) );
+ 	_systype = PCDOS;
+--- a/swtitle.c
++++ b/swtitle.c
+@@ -23,6 +23,7 @@
+ 			99-01-24	1999 copyright.
+ 			2000-10-29	Copyright update.
+ 			2003-01-27	GNU General Public License
++			2026-12-30	sopwith16: Open Watcom C, libc16.
+ */
+ #include	"sw.h"
+ 
+@@ -31,8 +32,8 @@
+ extern	BOOL		hires;			/* High res debug flag	  */
+ extern	BOOL		titleflg;		/* Title flag		  */
+ extern	int		tickmode;		/* Tick action to be done */
+-extern	int		counttick, countmove;	/* Performance counters   */
+-extern	int		movetick;		/* Move synchronization   */
++extern	volatile int counttick; extern int countmove;	/* Performance counters   */
++extern	volatile int movetick;		/* Move synchronization   */
+ extern	int	displx, disprx; 	/* Display left and right bounds  */
+ extern	BOOL	dispinit;		/* Initalized display flag.	  */
+ extern	GRNDTYPE ground[];		/* Ground height by pixel	  */

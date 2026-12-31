@@ -1,0 +1,110 @@
+#!/bin/sh
+# tests/check-dist - check the DOS package scripts/dist made: its files,
+# DOS text with nothing left to fill in, the licenses whole, the version,
+# and that SOPWITH.BAT runs the game from C:\GAMES under DOSBox-X.
+#
+#   tests/check-dist SOPWITH.EXE LIBC16_DIR PLAY.EXE
+set -u
+exe=$1 libc16=$2 play=$3
+version=$(cat VERSION)
+zip=build/dist/sopwith16-$version-dos.zip
+pass=0 fail=0
+ok()     { pass=$((pass + 1)); }
+not_ok() { echo "FAIL: $*"; fail=$((fail + 1)); }
+check()  { what=$1; shift; if "$@"; then ok; else not_ok "$what"; fi; }
+cr=$(printf '\r')
+dos_text() { [ -s "$1" ] && ! grep -q -v "$cr\$" "$1"; }
+no_holes() { ! grep -q '@[A-Z0-9]*@' "$1"; }
+# ends FILE PART: FILE, without CRs, ends with PART
+ends() { tr -d '\r' < "$1" | tail -c "$(wc -c < "$2")" | cmp -s - "$2"; }
+
+[ -f "$zip" ] || { echo "$zip not found (make dist)" >&2; exit 2; }
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+names=$(unzip -Z1 "$zip" | tr '\n' ' ')
+check "files: $names" [ "$names" = "SOPWITH.BAT SOPWITH/SOPWITH.EXE SOPWITH/README.TXT SOPWITH/COPYING.TXT SOPWITH/SOPWITH.LIC " ]
+check ".sha256" sh -c "cd build/dist && sha256sum -c --quiet '$(basename "$zip").sha256'"
+mkdir "$tmp/GAMES"
+unzip -q "$zip" -d "$tmp/GAMES"
+d=$tmp/GAMES/SOPWITH
+check "SOPWITH.EXE is the one built" cmp -s "$exe" "$d/SOPWITH.EXE"
+for f in "$d"/*.TXT "$d/SOPWITH.LIC" "$tmp/GAMES/SOPWITH.BAT"; do
+  check "$(basename "$f"): DOS text" dos_text "$f"
+  check "$(basename "$f"): @...@ left" no_holes "$f"
+done
+check "SOPWITH.LIC is LICENSE" ends "$d/SOPWITH.LIC" LICENSE
+check "COPYING.TXT ends with libc16's LICENSE" ends "$d/COPYING.TXT" "$libc16/LICENSE"
+check "README.TXT's version" grep -q "^sopwith16 $version: " "$d/README.TXT"
+check "SOPWITH.EXE's version" grep -q -a "Changed for sopwith16 $version," "$d/SOPWITH.EXE"
+check "the 2003 copyright" grep -q -a "Copyright (C) 1984-2003 David L. Clark" "$d/SOPWITH.EXE"
+
+# -? is the one option that ends by itself, with status 1. The game writes
+# through the BIOS, so PLAY (tests/dos/play.c) runs the launcher, noting
+# what is written in TEXT.TXT. IF ERRORLEVEL n is n or more.
+crlf() { sed 's/$/\r/' > "$tmp/$1"; }
+cp "$play" "$tmp/PLAY.EXE"
+crlf NONE.TXT < /dev/null
+crlf RUN.BAT <<'E'
+@ECHO OFF
+CD \GAMES
+CALL SOPWITH.BAT -?
+IF ERRORLEVEL 2 GOTO MORE
+IF ERRORLEVEL 1 GOTO ONE
+ECHO 0 >C:\STATUS.TXT
+GOTO END
+:MORE
+ECHO 2 or more >C:\STATUS.TXT
+GOTO END
+:ONE
+ECHO 1 >C:\STATUS.TXT
+:END
+CD \
+E
+crlf STEPS.BAT <<'E'
+@ECHO OFF
+PLAY %COMSPEC% NONE.TXT LOG.TXT /C RUN.BAT
+CD \
+COMMAND /C GAMES\SOPWITH.BAT -? >C:\MISSING.TXT
+E
+SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 "${DOSBOX:-dosbox-x}" \
+  -defaultconf -silent -nogui -nomenu -fastlaunch -set "dosbox machine=cga" \
+  -set "cpu cputype=8086" -set "cpu core=normal" -set "cpu cycles=max" \
+  -c "mount c \"$tmp\"" -c "c:" -c "STEPS.BAT" -c "exit" > /dev/null 2>&1
+status=$(tr -d '\r ' < "$tmp/STATUS.TXT" 2>/dev/null)
+said() { tr -d '\r' < "$tmp/TEXT.TXT" | grep -q -x -F "$1"; }
+check "SOPWITH.BAT -?: status '$status', not 1" [ "$status" = 1 ]
+check "SOPWITH.BAT -?: no title" said "SOPWITH, (The Author's Edition)"
+check "SOPWITH.BAT -?: not version $version" said "Changed for sopwith16 $version, https://github.com/gr-dos/sopwith16"
+check "SOPWITH.BAT -?: no usage" said "Usage:  sopwith [options]"
+
+# readme_kb FILE: the KB of free memory it asks for. Fails, saying why,
+# unless it does so once, with a number from 1 to 1023: PLAY takes 16-bit
+# paragraphs, 64 to a KB.
+readme_kb() {
+  kbs=$(tr -d '\r' < "$1" | sed -n 's/.*needs about \(.*\) KB of free memory.*/\1/p')
+  case $kbs in
+    '') echo "no memory figure in $(basename "$1")"; return 1 ;;
+    0* | *[!0-9]* | ?????*) echo "bad memory figure '$kbs' in $(basename "$1")"; return 1 ;;
+  esac
+  [ "$kbs" -le 1023 ] || { echo "memory figure $kbs over 1023 in $(basename "$1")"; return 1; }
+  echo "$kbs"
+}
+bad_kb() { printf "$1" > "$tmp/BAD.TXT"; ! readme_kb "$tmp/BAD.TXT" > /dev/null; }
+check "a README.TXT without a memory figure is taken" bad_kb 'needs memory\n'
+for n in 0 067 -5 6x '' 1024 99999; do
+  check "'$n' KB is taken" bad_kb "needs about $n KB of free memory.\n"
+done
+check "two memory figures are taken" bad_kb 'needs about 6 KB of free memory.\nneeds about 7 KB of free memory.\n'
+
+# The memory README.TXT asks for is enough.
+if kb=$(readme_kb "$d/README.TXT"); then
+  printf '# args: -s -k\n0 memory %x\n20 quit\n' $((kb * 64)) > "$tmp/mem.game"
+  LIMIT=60 sh tests/play.sh "$play" "$d/SOPWITH.EXE" "$tmp/mem.game" "$tmp/mem"
+  check "does not run in README.TXT's $kb KB" grep -q -x "exit 255" "$tmp/mem/LOG.TXT"
+else
+  not_ok "$kb"
+fi
+check "SOPWITH.BAT elsewhere says so" grep -q "not found" "$tmp/MISSING.TXT"
+
+echo "check-dist: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]
