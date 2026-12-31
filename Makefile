@@ -2,7 +2,8 @@
 #
 #   make              build/SOPWITH.EXE
 #   make test         the tests (tests/README.md)
-#   make dist         build/dist/sopwith16-VERSION-dos.zip and its .sha256
+#   make dist         build/dist/sopwith16-VERSION-dos.zip, the source,
+#                     sopwith16-VERSION-src.tar.gz, and their .sha256
 #   make test-dist    make dist, then check the package, that it builds
 #                     the same, and run it from C:\GAMES under DOSBox-X
 #   make golden       the original SWAUTH.EXE against tests/golden
@@ -124,14 +125,16 @@ golden: $(TEST)/PLAY.EXE
 # The DOS package (scripts/dist), checked (tests/check-dist), and built a
 # second time to see it is the same bytes.
 ZIP          = build/dist/sopwith16-$(VERSION)-dos.zip
+SRCTAR       = build/dist/sopwith16-$(VERSION)-src.tar.gz
 
 dist: build/SOPWITH.EXE
 	sh scripts/dist build/SOPWITH.EXE $(LIBC16_DIR)
 
 test-dist: dist $(TEST)/PLAY.EXE
-	cp $(ZIP) build/first.zip
+	cp $(ZIP) build/first.zip && cp $(SRCTAR) build/first.tar.gz
 	sh scripts/dist build/SOPWITH.EXE $(LIBC16_DIR) > /dev/null
 	cmp build/first.zip $(ZIP) && rm build/first.zip
+	cmp build/first.tar.gz $(SRCTAR) && rm build/first.tar.gz
 	sh tests/check-dist build/SOPWITH.EXE $(LIBC16_DIR) $(TEST)/PLAY.EXE
 
 check-vendor:

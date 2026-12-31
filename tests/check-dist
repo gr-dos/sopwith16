@@ -1,7 +1,8 @@
 #!/bin/sh
 # tests/check-dist - check the DOS package scripts/dist made: its files,
 # DOS text with nothing left to fill in, the licenses whole, the version,
-# and that SOPWITH.BAT runs the game from C:\GAMES under DOSBox-X.
+# that SOPWITH.BAT runs the game from C:\GAMES under DOSBox-X, and that the
+# source archive builds the same SOPWITH.EXE.
 #
 #   tests/check-dist SOPWITH.EXE LIBC16_DIR PLAY.EXE
 set -u
@@ -105,6 +106,23 @@ else
   not_ok "$kb"
 fi
 check "SOPWITH.BAT elsewhere says so" grep -q "not found" "$tmp/MISSING.TXT"
+
+# The source archive: the commit's files, and SOPWITH.EXE builds from it
+# alone, but for the tools and libc16, which are not fetched again.
+src=sopwith16-$version-src.tar.gz
+check "$src.sha256" sh -c "cd build/dist && sha256sum -c --quiet '$src.sha256'"
+tar xzf "build/dist/$src" -C "$tmp"
+s=$tmp/sopwith16-$version
+check "$src: not the commit's files" [ "$(cd "$s" && find . -type f | sed 's,^\./,,' | LC_ALL=C sort)" = "$(git ls-tree -r --name-only HEAD | LC_ALL=C sort)" ]
+check "$src: vendor/sopwith" sh "$s/scripts/check-vendor" > /dev/null
+for f in VERSION LICENSE dist16.source; do
+  check "$src: $f" cmp -s "$f" "$s/$f"
+done
+mkdir "$s/build"
+ln -s "$PWD/build/tools" "$s/build/tools"
+make -s -j4 -C "$s" LIBC16_ROOT="$(cd "$libc16" && pwd)" build/SOPWITH.EXE > "$tmp/build.log" 2>&1 ||
+  cat "$tmp/build.log"
+check "$src does not build the same SOPWITH.EXE" cmp -s "$exe" "$s/build/SOPWITH.EXE"
 
 echo "check-dist: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

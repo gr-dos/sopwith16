@@ -3,7 +3,8 @@ name: release
 # main only changes by merging a PR, so a push to main is a merge.
 # scripts/release decides what to do: if VERSION has no complete release
 # yet -- the tag v<VERSION>, a published release, and the DOS package
-# sopwith16-<VERSION>-dos.zip and its .sha256 attached -- it builds and
+# sopwith16-<VERSION>-dos.zip, its source, sopwith16-<VERSION>-src.tar.gz,
+# and the .sha256 of each attached -- it builds and
 # tests the commit to release and adds whatever is missing. A new
 # version is tagged at the merge commit; a retry after a partial failure
 # builds the commit already tagged and never moves the tag (README.md,
@@ -49,7 +50,8 @@ jobs:
           cp scripts/release "$RUNNER_TEMP/release"
           version=$(cat VERSION)
           plan=$(sh "$RUNNER_TEMP/release" plan "$version" \
-            "sopwith16-$version-dos.zip" "sopwith16-$version-dos.zip.sha256")
+            "sopwith16-$version-dos.zip" "sopwith16-$version-dos.zip.sha256" \
+            "sopwith16-$version-src.tar.gz" "sopwith16-$version-src.tar.gz.sha256")
           printf '%s\n' "$plan"
           printf 'version=%s\n%s\n' "$version" "$plan" >> "$GITHUB_OUTPUT"
 
@@ -88,4 +90,6 @@ jobs:
         run: |
           sh "$RUNNER_TEMP/release" publish "$VERSION" "$COMMIT" \
             "build/dist/sopwith16-$VERSION-dos.zip" \
-            "build/dist/sopwith16-$VERSION-dos.zip.sha256"
+            "build/dist/sopwith16-$VERSION-dos.zip.sha256" \
+            "build/dist/sopwith16-$VERSION-src.tar.gz" \
+            "build/dist/sopwith16-$VERSION-src.tar.gz.sha256"

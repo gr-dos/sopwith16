@@ -1,0 +1,8 @@
+# The corresponding source of this release's package, for GR-DOS's dist16
+# (gr-dos/gr-dos, docs/dist16.md), which ships it with the game, as the GPL
+# requires. scripts/dist checks that it names this VERSION and the libc16
+# release scripts/fetch-libc16 pins, so change it with either.
+license GPL-2.0-or-later
+source sopwith16-0.02-src.tar.gz
+build README.md
+depends gr-dos/libc16 v1.00 libc16-1.00-src.tar.gz

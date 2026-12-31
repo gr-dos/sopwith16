@@ -46,7 +46,8 @@ On Linux, with GNU make, `curl`, `unzip`, `xz`, `patch`, `sha256sum`,
     make                # build/SOPWITH.EXE
     make test           # 8086 opcodes, and scripted games compared with
                         # the original's, frame for frame
-    make dist           # build/dist/sopwith16-VERSION-dos.zip, .sha256
+    make dist           # build/dist/sopwith16-VERSION-dos.zip, its source
+                        # sopwith16-VERSION-src.tar.gz, and their .sha256
     make test-dist      # the package checked, rebuilt identically, and
                         # run from C:\GAMES under DOSBox-X
     make golden         # tests/golden against the original SWAUTH.EXE
@@ -73,6 +74,11 @@ A merge to `main` whose `VERSION` has no release yet is built, tested,
 tagged and published by `release.yml`; so a pull request that should
 release raises `VERSION`. If a release fails, re-run the workflow: it
 carries on from where it stopped (hello16's README, "Releases").
+
+Each release has its source, `sopwith16-VERSION-src.tar.gz`, as the GPL
+asks. [dist16.source](dist16.source) names it, and libc16's, for GR-DOS,
+which ships both with the game. `make dist` fails unless it names this
+`VERSION` and the pinned libc16.
 
 ## License
 

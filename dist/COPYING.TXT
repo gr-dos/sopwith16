@@ -18,10 +18,9 @@ Changes for sopwith16, made in 2026
 The license is in SOPWITH.LIC.
 
 Source: the complete source of this version, with the scripts that build
-it, is offered beside this package, at
+it, is offered beside this package, as sopwith16-@VERSION@-src.tar.gz, at
   https://github.com/gr-dos/sopwith16/releases/tag/v@VERSION@
-("Source code"). The C library it is built with, libc16 @LIBC16@,
-has its source at
+The C library it is built with, libc16 @LIBC16@, has its source at
   https://github.com/gr-dos/libc16/releases/tag/v@LIBC16@
 
 SOPWITH.EXE is linked with libc16 @LIBC16@, whose license follows.
