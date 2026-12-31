@@ -77,11 +77,33 @@ check "SOPWITH.BAT -?: no title" said "SOPWITH, (The Author's Edition)"
 check "SOPWITH.BAT -?: not version $version" said "Changed for sopwith16 $version, https://github.com/gr-dos/sopwith16"
 check "SOPWITH.BAT -?: no usage" said "Usage:  sopwith [options]"
 
+# readme_kb FILE: the KB of free memory it asks for. Fails, saying why,
+# unless it does so once, with a number from 1 to 1023: PLAY takes 16-bit
+# paragraphs, 64 to a KB.
+readme_kb() {
+  kbs=$(tr -d '\r' < "$1" | sed -n 's/.*needs about \(.*\) KB of free memory.*/\1/p')
+  case $kbs in
+    '') echo "no memory figure in $(basename "$1")"; return 1 ;;
+    0* | *[!0-9]* | ?????*) echo "bad memory figure '$kbs' in $(basename "$1")"; return 1 ;;
+  esac
+  [ "$kbs" -le 1023 ] || { echo "memory figure $kbs over 1023 in $(basename "$1")"; return 1; }
+  echo "$kbs"
+}
+bad_kb() { printf "$1" > "$tmp/BAD.TXT"; ! readme_kb "$tmp/BAD.TXT" > /dev/null; }
+check "a README.TXT without a memory figure is taken" bad_kb 'needs memory\n'
+for n in 0 067 -5 6x '' 1024 99999; do
+  check "'$n' KB is taken" bad_kb "needs about $n KB of free memory.\n"
+done
+check "two memory figures are taken" bad_kb 'needs about 6 KB of free memory.\nneeds about 7 KB of free memory.\n'
+
 # The memory README.TXT asks for is enough.
-kb=$(tr -d '\r' < "$d/README.TXT" | sed -n 's/.*needs about \([0-9]*\) KB of free memory.*/\1/p')
-printf '# args: -s -k\n0 memory %x\n20 quit\n' $((${kb:-0} * 64)) > "$tmp/mem.game"
-LIMIT=60 sh tests/play.sh "$play" "$d/SOPWITH.EXE" "$tmp/mem.game" "$tmp/mem"
-check "does not run in README.TXT's '$kb' KB" grep -q -x "exit 255" "$tmp/mem/LOG.TXT"
+if kb=$(readme_kb "$d/README.TXT"); then
+  printf '# args: -s -k\n0 memory %x\n20 quit\n' $((kb * 64)) > "$tmp/mem.game"
+  LIMIT=60 sh tests/play.sh "$play" "$d/SOPWITH.EXE" "$tmp/mem.game" "$tmp/mem"
+  check "does not run in README.TXT's $kb KB" grep -q -x "exit 255" "$tmp/mem/LOG.TXT"
+else
+  not_ok "$kb"
+fi
 check "SOPWITH.BAT elsewhere says so" grep -q "not found" "$tmp/MISSING.TXT"
 
 echo "check-dist: $pass passed, $fail failed"

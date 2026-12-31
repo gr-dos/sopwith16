@@ -239,6 +239,8 @@ static void script(const char *name)
         act[nact].arg = (unsigned)strtoul(p, &p, 16);
         if (act[nact].what == 'M') {
             paras = act[nact].arg;
+            if (!paras)
+                die("memory 0 or no number in ", name);
             continue;
         }
         nact++;
